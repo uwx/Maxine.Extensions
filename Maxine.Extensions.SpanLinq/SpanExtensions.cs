@@ -1,6 +1,4 @@
-﻿using System.Numerics;
-
-namespace Maxine.Extensions.Collections.SpanLinq;
+﻿namespace Maxine.Extensions.Collections.SpanLinq;
 
 public static class SpanExtensions
 {
