@@ -120,6 +120,159 @@ public struct InlineArray<#= i #>Ex<T> : IEquatable<InlineArray<#= i #>Ex<T>>, I
     }
 }
 
+/// <summary>
+/// InlineArray types require emitting unsafe IL to access the fields directly, which is disallowed by Code Access
+/// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
+/// but does not require emitting unsafe IL at access time.
+/// </summary>
+public struct SafeInlineArray<#= i #><T> : IEquatable<SafeInlineArray<#= i #><T>>, ISpanFormattable
+{
+#nullable disable
+<#
+        for (var j = 0; j < i; j++)
+        {
+#>
+    private T t<#= j #>;
+<#
+        }
+#>
+#nullable enable
+    
+    public unsafe T this[int index]
+    {
+        get
+        {
+            if (index < 0 || index >= <#= i #>)
+            {
+                ThrowNewIndexOutOfRangeException();
+            }
+            
+            return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
+        }
+        set
+        {
+            if (index < 0 || index >= <#= i #>)
+            {
+                ThrowNewIndexOutOfRangeException();
+            }
+            
+            Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
+        }
+    }
+
+    private static void ThrowNewIndexOutOfRangeException()
+    {
+        throw new IndexOutOfRangeException();
+    }
+
+
+    public static implicit operator InlineArray<#= i #><T>(in SafeInlineArray<#= i #><T> array)
+        => Unsafe.As<SafeInlineArray<#= i #><T>, InlineArray<#= i #><T>>(ref Unsafe.AsRef(in array));
+
+    public static implicit operator SafeInlineArray<#= i #><T>(in InlineArray<#= i #><T> array)
+        => Unsafe.As<InlineArray<#= i #><T>, SafeInlineArray<#= i #><T>>(ref Unsafe.AsRef(in array));
+
+    public static implicit operator InlineArray<#= i #>Ex<T>(in SafeInlineArray<#= i #><T> array)
+        => Unsafe.As<SafeInlineArray<#= i #><T>, InlineArray<#= i #>Ex<T>>(ref Unsafe.AsRef(in array));
+
+    public static implicit operator SafeInlineArray<#= i #><T>(in InlineArray<#= i #>Ex<T> array)
+        => Unsafe.As<InlineArray<#= i #>Ex<T>, SafeInlineArray<#= i #><T>>(ref Unsafe.AsRef(in array));
+
+    public override string ToString()
+    {
+        var sb = new StringBuilder();
+        sb.Append('[');
+        for (var i = 0; i < <#= i #>; i++)
+        {
+            if (i > 0)
+                sb.Append(", ");
+            sb.Append(this[i]);
+        }
+        sb.Append(']');
+        return sb.ToString();
+    }
+
+    public override int GetHashCode()
+    {
+<#
+        if (i <= 8)
+        {
+#>
+        return HashCode.Combine(<#= string.Join(", ", Enumerable.Range(0, i).Select(n => $"this[{n}]")) #>);
+<#
+        }
+        else
+        {
+#>
+        var hash = new HashCode();
+        for (var i = 0; i < <#= i #>; i++)
+            hash.Add(this[i]);
+        return hash.ToHashCode();
+<#
+        }
+#>
+    }
+
+    public override bool Equals(object? obj)
+    {
+        if (obj is not InlineArray<#= i #>Ex<T> other)
+            return false;
+        for (var i = 0; i < <#= i #>; i++)
+        {
+            if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
+                return false;
+        }
+        return true;
+    }
+
+    public bool Equals(SafeInlineArray<#= i #><T> other)
+    {
+        for (var i = 0; i < <#= i #>; i++)
+        {
+            if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
+                return false;
+        }
+        return true;
+    }
+
+    public string ToString(string? format, IFormatProvider? formatProvider)
+    {
+        var sb = new ValueStringBuilder();
+        var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
+        sb.Append('[');
+        for (var i = 0; i < <#= i #>; i++)
+        {
+            if (i > 0)
+                sb.Append(", ");
+
+            handler.AppendFormatted(this[i]);
+        }
+        sb.Append(']');
+        return sb.ToString();
+    }
+
+    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
+        IFormatProvider? provider)
+    {
+        var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+        if (shouldAppend)
+        {
+            var formatString = new string(format);
+            for (var i = 0; i < <#= i #>; i++)
+            {
+                if (i > 0)
+                    handler.AppendLiteral(", ");
+                handler.AppendFormatted(this[i], formatString);
+            }
+
+            return destination.TryWrite(provider, ref handler, out charsWritten);
+        }
+
+        charsWritten = 0;
+        return false;
+    }
+}
+
 <#
     }
 #>
