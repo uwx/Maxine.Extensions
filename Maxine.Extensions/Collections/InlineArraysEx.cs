@@ -1,13 +1,14 @@
-﻿
-#nullable enable
+﻿#nullable enable
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Collections;
 
 namespace Maxine.Extensions.Collections;
 
 /// <typeparam name="T" />
 [InlineArray(2)]
-public struct InlineArray2Ex<T> : IEquatable<InlineArray2Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray2ExBuilder), "Create")]
+public struct InlineArray2Ex<T> : IEquatable<InlineArray2Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -23,13 +24,16 @@ public struct InlineArray2Ex<T> : IEquatable<InlineArray2Ex<T>>, ISpanFormattabl
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 2; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -42,11 +46,13 @@ public struct InlineArray2Ex<T> : IEquatable<InlineArray2Ex<T>>, ISpanFormattabl
     {
         if (obj is not InlineArray2Ex<T> other)
             return false;
+
         for (var i = 0; i < 2; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -57,6 +63,7 @@ public struct InlineArray2Ex<T> : IEquatable<InlineArray2Ex<T>>, ISpanFormattabl
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -65,6 +72,7 @@ public struct InlineArray2Ex<T> : IEquatable<InlineArray2Ex<T>>, ISpanFormattabl
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 2; i++)
         {
             if (i > 0)
@@ -72,17 +80,25 @@ public struct InlineArray2Ex<T> : IEquatable<InlineArray2Ex<T>>, ISpanFormattabl
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 2; i++)
             {
                 if (i > 0)
@@ -94,7 +110,52 @@ public struct InlineArray2Ex<T> : IEquatable<InlineArray2Ex<T>>, ISpanFormattabl
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray2<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray2<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 2)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -103,13 +164,14 @@ public struct InlineArray2Ex<T> : IEquatable<InlineArray2Ex<T>>, ISpanFormattabl
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray2<T> : IEquatable<SafeInlineArray2<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray2Builder), "Create")]
+public struct SafeInlineArray2<T> : IEquatable<SafeInlineArray2<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
     private T t1;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -118,7 +180,7 @@ public struct SafeInlineArray2<T> : IEquatable<SafeInlineArray2<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -127,7 +189,7 @@ public struct SafeInlineArray2<T> : IEquatable<SafeInlineArray2<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -154,13 +216,16 @@ public struct SafeInlineArray2<T> : IEquatable<SafeInlineArray2<T>>, ISpanFormat
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 2; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -173,11 +238,13 @@ public struct SafeInlineArray2<T> : IEquatable<SafeInlineArray2<T>>, ISpanFormat
     {
         if (obj is not InlineArray2Ex<T> other)
             return false;
+
         for (var i = 0; i < 2; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -188,6 +255,7 @@ public struct SafeInlineArray2<T> : IEquatable<SafeInlineArray2<T>>, ISpanFormat
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -196,6 +264,7 @@ public struct SafeInlineArray2<T> : IEquatable<SafeInlineArray2<T>>, ISpanFormat
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 2; i++)
         {
             if (i > 0)
@@ -203,17 +272,25 @@ public struct SafeInlineArray2<T> : IEquatable<SafeInlineArray2<T>>, ISpanFormat
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 2; i++)
             {
                 if (i > 0)
@@ -225,12 +302,100 @@ public struct SafeInlineArray2<T> : IEquatable<SafeInlineArray2<T>>, ISpanFormat
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray2<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray2<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 2)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray2ExBuilder
+{
+    public static InlineArray2Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 2)
+            ThrowArgumentException();
+
+        var array = new InlineArray2Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 2.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray2Builder
+{
+    public static SafeInlineArray2<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 2)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray2<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 2.", nameof(span));
+        }
     }
 }
 
 [InlineArray(3)]
-public struct InlineArray3Ex<T> : IEquatable<InlineArray3Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray3ExBuilder), "Create")]
+public struct InlineArray3Ex<T> : IEquatable<InlineArray3Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -246,13 +411,16 @@ public struct InlineArray3Ex<T> : IEquatable<InlineArray3Ex<T>>, ISpanFormattabl
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 3; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -265,11 +433,13 @@ public struct InlineArray3Ex<T> : IEquatable<InlineArray3Ex<T>>, ISpanFormattabl
     {
         if (obj is not InlineArray3Ex<T> other)
             return false;
+
         for (var i = 0; i < 3; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -280,6 +450,7 @@ public struct InlineArray3Ex<T> : IEquatable<InlineArray3Ex<T>>, ISpanFormattabl
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -288,6 +459,7 @@ public struct InlineArray3Ex<T> : IEquatable<InlineArray3Ex<T>>, ISpanFormattabl
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 3; i++)
         {
             if (i > 0)
@@ -295,17 +467,25 @@ public struct InlineArray3Ex<T> : IEquatable<InlineArray3Ex<T>>, ISpanFormattabl
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 3; i++)
             {
                 if (i > 0)
@@ -317,7 +497,52 @@ public struct InlineArray3Ex<T> : IEquatable<InlineArray3Ex<T>>, ISpanFormattabl
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray3<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray3<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 3)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -326,14 +551,15 @@ public struct InlineArray3Ex<T> : IEquatable<InlineArray3Ex<T>>, ISpanFormattabl
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray3<T> : IEquatable<SafeInlineArray3<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray3Builder), "Create")]
+public struct SafeInlineArray3<T> : IEquatable<SafeInlineArray3<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
     private T t1;
     private T t2;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -342,7 +568,7 @@ public struct SafeInlineArray3<T> : IEquatable<SafeInlineArray3<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -351,7 +577,7 @@ public struct SafeInlineArray3<T> : IEquatable<SafeInlineArray3<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -378,13 +604,16 @@ public struct SafeInlineArray3<T> : IEquatable<SafeInlineArray3<T>>, ISpanFormat
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 3; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -397,11 +626,13 @@ public struct SafeInlineArray3<T> : IEquatable<SafeInlineArray3<T>>, ISpanFormat
     {
         if (obj is not InlineArray3Ex<T> other)
             return false;
+
         for (var i = 0; i < 3; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -412,6 +643,7 @@ public struct SafeInlineArray3<T> : IEquatable<SafeInlineArray3<T>>, ISpanFormat
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -420,6 +652,7 @@ public struct SafeInlineArray3<T> : IEquatable<SafeInlineArray3<T>>, ISpanFormat
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 3; i++)
         {
             if (i > 0)
@@ -427,17 +660,25 @@ public struct SafeInlineArray3<T> : IEquatable<SafeInlineArray3<T>>, ISpanFormat
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 3; i++)
             {
                 if (i > 0)
@@ -449,12 +690,102 @@ public struct SafeInlineArray3<T> : IEquatable<SafeInlineArray3<T>>, ISpanFormat
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray3<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray3<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 3)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray3ExBuilder
+{
+    public static InlineArray3Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 3)
+            ThrowArgumentException();
+
+        var array = new InlineArray3Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 3.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray3Builder
+{
+    public static SafeInlineArray3<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 3)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray3<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 3.", nameof(span));
+        }
     }
 }
 
 [InlineArray(4)]
-public struct InlineArray4Ex<T> : IEquatable<InlineArray4Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray4ExBuilder), "Create")]
+public struct InlineArray4Ex<T> : IEquatable<InlineArray4Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -470,13 +801,16 @@ public struct InlineArray4Ex<T> : IEquatable<InlineArray4Ex<T>>, ISpanFormattabl
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 4; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -489,11 +823,13 @@ public struct InlineArray4Ex<T> : IEquatable<InlineArray4Ex<T>>, ISpanFormattabl
     {
         if (obj is not InlineArray4Ex<T> other)
             return false;
+
         for (var i = 0; i < 4; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -504,6 +840,7 @@ public struct InlineArray4Ex<T> : IEquatable<InlineArray4Ex<T>>, ISpanFormattabl
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -512,6 +849,7 @@ public struct InlineArray4Ex<T> : IEquatable<InlineArray4Ex<T>>, ISpanFormattabl
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 4; i++)
         {
             if (i > 0)
@@ -519,17 +857,25 @@ public struct InlineArray4Ex<T> : IEquatable<InlineArray4Ex<T>>, ISpanFormattabl
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 4; i++)
             {
                 if (i > 0)
@@ -541,7 +887,52 @@ public struct InlineArray4Ex<T> : IEquatable<InlineArray4Ex<T>>, ISpanFormattabl
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray4<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray4<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 4)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -550,7 +941,8 @@ public struct InlineArray4Ex<T> : IEquatable<InlineArray4Ex<T>>, ISpanFormattabl
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray4Builder), "Create")]
+public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -558,7 +950,7 @@ public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormat
     private T t2;
     private T t3;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -567,7 +959,7 @@ public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -576,7 +968,7 @@ public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -603,13 +995,16 @@ public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormat
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 4; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -622,11 +1017,13 @@ public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormat
     {
         if (obj is not InlineArray4Ex<T> other)
             return false;
+
         for (var i = 0; i < 4; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -637,6 +1034,7 @@ public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormat
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -645,6 +1043,7 @@ public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormat
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 4; i++)
         {
             if (i > 0)
@@ -652,17 +1051,25 @@ public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormat
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 4; i++)
             {
                 if (i > 0)
@@ -674,12 +1081,104 @@ public struct SafeInlineArray4<T> : IEquatable<SafeInlineArray4<T>>, ISpanFormat
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray4<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray4<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 4)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray4ExBuilder
+{
+    public static InlineArray4Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 4)
+            ThrowArgumentException();
+
+        var array = new InlineArray4Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 4.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray4Builder
+{
+    public static SafeInlineArray4<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 4)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray4<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 4.", nameof(span));
+        }
     }
 }
 
 [InlineArray(5)]
-public struct InlineArray5Ex<T> : IEquatable<InlineArray5Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray5ExBuilder), "Create")]
+public struct InlineArray5Ex<T> : IEquatable<InlineArray5Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -695,13 +1194,16 @@ public struct InlineArray5Ex<T> : IEquatable<InlineArray5Ex<T>>, ISpanFormattabl
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 5; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -714,11 +1216,13 @@ public struct InlineArray5Ex<T> : IEquatable<InlineArray5Ex<T>>, ISpanFormattabl
     {
         if (obj is not InlineArray5Ex<T> other)
             return false;
+
         for (var i = 0; i < 5; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -729,6 +1233,7 @@ public struct InlineArray5Ex<T> : IEquatable<InlineArray5Ex<T>>, ISpanFormattabl
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -737,6 +1242,7 @@ public struct InlineArray5Ex<T> : IEquatable<InlineArray5Ex<T>>, ISpanFormattabl
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 5; i++)
         {
             if (i > 0)
@@ -744,17 +1250,25 @@ public struct InlineArray5Ex<T> : IEquatable<InlineArray5Ex<T>>, ISpanFormattabl
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 5; i++)
             {
                 if (i > 0)
@@ -766,7 +1280,52 @@ public struct InlineArray5Ex<T> : IEquatable<InlineArray5Ex<T>>, ISpanFormattabl
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray5<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray5<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 5)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -775,7 +1334,8 @@ public struct InlineArray5Ex<T> : IEquatable<InlineArray5Ex<T>>, ISpanFormattabl
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray5Builder), "Create")]
+public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -784,7 +1344,7 @@ public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormat
     private T t3;
     private T t4;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -793,7 +1353,7 @@ public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -802,7 +1362,7 @@ public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -829,13 +1389,16 @@ public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormat
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 5; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -848,11 +1411,13 @@ public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormat
     {
         if (obj is not InlineArray5Ex<T> other)
             return false;
+
         for (var i = 0; i < 5; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -863,6 +1428,7 @@ public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormat
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -871,6 +1437,7 @@ public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormat
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 5; i++)
         {
             if (i > 0)
@@ -878,17 +1445,25 @@ public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormat
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 5; i++)
             {
                 if (i > 0)
@@ -900,12 +1475,106 @@ public struct SafeInlineArray5<T> : IEquatable<SafeInlineArray5<T>>, ISpanFormat
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray5<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray5<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 5)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray5ExBuilder
+{
+    public static InlineArray5Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 5)
+            ThrowArgumentException();
+
+        var array = new InlineArray5Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 5.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray5Builder
+{
+    public static SafeInlineArray5<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 5)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray5<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 5.", nameof(span));
+        }
     }
 }
 
 [InlineArray(6)]
-public struct InlineArray6Ex<T> : IEquatable<InlineArray6Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray6ExBuilder), "Create")]
+public struct InlineArray6Ex<T> : IEquatable<InlineArray6Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -921,13 +1590,16 @@ public struct InlineArray6Ex<T> : IEquatable<InlineArray6Ex<T>>, ISpanFormattabl
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 6; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -940,11 +1612,13 @@ public struct InlineArray6Ex<T> : IEquatable<InlineArray6Ex<T>>, ISpanFormattabl
     {
         if (obj is not InlineArray6Ex<T> other)
             return false;
+
         for (var i = 0; i < 6; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -955,6 +1629,7 @@ public struct InlineArray6Ex<T> : IEquatable<InlineArray6Ex<T>>, ISpanFormattabl
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -963,6 +1638,7 @@ public struct InlineArray6Ex<T> : IEquatable<InlineArray6Ex<T>>, ISpanFormattabl
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 6; i++)
         {
             if (i > 0)
@@ -970,17 +1646,25 @@ public struct InlineArray6Ex<T> : IEquatable<InlineArray6Ex<T>>, ISpanFormattabl
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 6; i++)
             {
                 if (i > 0)
@@ -992,7 +1676,52 @@ public struct InlineArray6Ex<T> : IEquatable<InlineArray6Ex<T>>, ISpanFormattabl
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray6<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray6<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 6)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -1001,7 +1730,8 @@ public struct InlineArray6Ex<T> : IEquatable<InlineArray6Ex<T>>, ISpanFormattabl
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray6Builder), "Create")]
+public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -1011,7 +1741,7 @@ public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormat
     private T t4;
     private T t5;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -1020,7 +1750,7 @@ public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -1029,7 +1759,7 @@ public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -1056,13 +1786,16 @@ public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormat
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 6; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -1075,11 +1808,13 @@ public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormat
     {
         if (obj is not InlineArray6Ex<T> other)
             return false;
+
         for (var i = 0; i < 6; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1090,6 +1825,7 @@ public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormat
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1098,6 +1834,7 @@ public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormat
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 6; i++)
         {
             if (i > 0)
@@ -1105,17 +1842,25 @@ public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormat
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 6; i++)
             {
                 if (i > 0)
@@ -1127,12 +1872,108 @@ public struct SafeInlineArray6<T> : IEquatable<SafeInlineArray6<T>>, ISpanFormat
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray6<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray6<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 6)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray6ExBuilder
+{
+    public static InlineArray6Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 6)
+            ThrowArgumentException();
+
+        var array = new InlineArray6Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 6.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray6Builder
+{
+    public static SafeInlineArray6<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 6)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray6<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 6.", nameof(span));
+        }
     }
 }
 
 [InlineArray(7)]
-public struct InlineArray7Ex<T> : IEquatable<InlineArray7Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray7ExBuilder), "Create")]
+public struct InlineArray7Ex<T> : IEquatable<InlineArray7Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -1148,13 +1989,16 @@ public struct InlineArray7Ex<T> : IEquatable<InlineArray7Ex<T>>, ISpanFormattabl
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 7; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -1167,11 +2011,13 @@ public struct InlineArray7Ex<T> : IEquatable<InlineArray7Ex<T>>, ISpanFormattabl
     {
         if (obj is not InlineArray7Ex<T> other)
             return false;
+
         for (var i = 0; i < 7; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1182,6 +2028,7 @@ public struct InlineArray7Ex<T> : IEquatable<InlineArray7Ex<T>>, ISpanFormattabl
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1190,6 +2037,7 @@ public struct InlineArray7Ex<T> : IEquatable<InlineArray7Ex<T>>, ISpanFormattabl
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 7; i++)
         {
             if (i > 0)
@@ -1197,17 +2045,25 @@ public struct InlineArray7Ex<T> : IEquatable<InlineArray7Ex<T>>, ISpanFormattabl
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 7; i++)
             {
                 if (i > 0)
@@ -1219,7 +2075,52 @@ public struct InlineArray7Ex<T> : IEquatable<InlineArray7Ex<T>>, ISpanFormattabl
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray7<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray7<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 7)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -1228,7 +2129,8 @@ public struct InlineArray7Ex<T> : IEquatable<InlineArray7Ex<T>>, ISpanFormattabl
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray7Builder), "Create")]
+public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -1239,7 +2141,7 @@ public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormat
     private T t5;
     private T t6;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -1248,7 +2150,7 @@ public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -1257,7 +2159,7 @@ public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -1284,13 +2186,16 @@ public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormat
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 7; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -1303,11 +2208,13 @@ public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormat
     {
         if (obj is not InlineArray7Ex<T> other)
             return false;
+
         for (var i = 0; i < 7; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1318,6 +2225,7 @@ public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormat
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1326,6 +2234,7 @@ public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormat
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 7; i++)
         {
             if (i > 0)
@@ -1333,17 +2242,25 @@ public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormat
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 7; i++)
             {
                 if (i > 0)
@@ -1355,12 +2272,110 @@ public struct SafeInlineArray7<T> : IEquatable<SafeInlineArray7<T>>, ISpanFormat
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray7<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray7<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 7)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray7ExBuilder
+{
+    public static InlineArray7Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 7)
+            ThrowArgumentException();
+
+        var array = new InlineArray7Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+        array[6] = span[6];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 7.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray7Builder
+{
+    public static SafeInlineArray7<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 7)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray7<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+            [6] = span[6],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 7.", nameof(span));
+        }
     }
 }
 
 [InlineArray(8)]
-public struct InlineArray8Ex<T> : IEquatable<InlineArray8Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray8ExBuilder), "Create")]
+public struct InlineArray8Ex<T> : IEquatable<InlineArray8Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -1376,13 +2391,16 @@ public struct InlineArray8Ex<T> : IEquatable<InlineArray8Ex<T>>, ISpanFormattabl
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 8; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -1395,11 +2413,13 @@ public struct InlineArray8Ex<T> : IEquatable<InlineArray8Ex<T>>, ISpanFormattabl
     {
         if (obj is not InlineArray8Ex<T> other)
             return false;
+
         for (var i = 0; i < 8; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1410,6 +2430,7 @@ public struct InlineArray8Ex<T> : IEquatable<InlineArray8Ex<T>>, ISpanFormattabl
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1418,6 +2439,7 @@ public struct InlineArray8Ex<T> : IEquatable<InlineArray8Ex<T>>, ISpanFormattabl
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 8; i++)
         {
             if (i > 0)
@@ -1425,17 +2447,25 @@ public struct InlineArray8Ex<T> : IEquatable<InlineArray8Ex<T>>, ISpanFormattabl
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 8; i++)
             {
                 if (i > 0)
@@ -1447,7 +2477,52 @@ public struct InlineArray8Ex<T> : IEquatable<InlineArray8Ex<T>>, ISpanFormattabl
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray8<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray8<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 8)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -1456,7 +2531,8 @@ public struct InlineArray8Ex<T> : IEquatable<InlineArray8Ex<T>>, ISpanFormattabl
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray8Builder), "Create")]
+public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -1468,7 +2544,7 @@ public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormat
     private T t6;
     private T t7;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -1477,7 +2553,7 @@ public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -1486,7 +2562,7 @@ public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -1513,13 +2589,16 @@ public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormat
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 8; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -1532,11 +2611,13 @@ public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormat
     {
         if (obj is not InlineArray8Ex<T> other)
             return false;
+
         for (var i = 0; i < 8; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1547,6 +2628,7 @@ public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormat
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1555,6 +2637,7 @@ public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormat
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 8; i++)
         {
             if (i > 0)
@@ -1562,17 +2645,25 @@ public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormat
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 8; i++)
             {
                 if (i > 0)
@@ -1584,12 +2675,112 @@ public struct SafeInlineArray8<T> : IEquatable<SafeInlineArray8<T>>, ISpanFormat
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray8<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray8<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 8)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray8ExBuilder
+{
+    public static InlineArray8Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 8)
+            ThrowArgumentException();
+
+        var array = new InlineArray8Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+        array[6] = span[6];
+        array[7] = span[7];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 8.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray8Builder
+{
+    public static SafeInlineArray8<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 8)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray8<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+            [6] = span[6],
+            [7] = span[7],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 8.", nameof(span));
+        }
     }
 }
 
 [InlineArray(9)]
-public struct InlineArray9Ex<T> : IEquatable<InlineArray9Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray9ExBuilder), "Create")]
+public struct InlineArray9Ex<T> : IEquatable<InlineArray9Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -1605,13 +2796,16 @@ public struct InlineArray9Ex<T> : IEquatable<InlineArray9Ex<T>>, ISpanFormattabl
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 9; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -1620,6 +2814,7 @@ public struct InlineArray9Ex<T> : IEquatable<InlineArray9Ex<T>>, ISpanFormattabl
         var hash = new HashCode();
         for (var i = 0; i < 9; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -1627,11 +2822,13 @@ public struct InlineArray9Ex<T> : IEquatable<InlineArray9Ex<T>>, ISpanFormattabl
     {
         if (obj is not InlineArray9Ex<T> other)
             return false;
+
         for (var i = 0; i < 9; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1642,6 +2839,7 @@ public struct InlineArray9Ex<T> : IEquatable<InlineArray9Ex<T>>, ISpanFormattabl
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1650,6 +2848,7 @@ public struct InlineArray9Ex<T> : IEquatable<InlineArray9Ex<T>>, ISpanFormattabl
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 9; i++)
         {
             if (i > 0)
@@ -1657,17 +2856,25 @@ public struct InlineArray9Ex<T> : IEquatable<InlineArray9Ex<T>>, ISpanFormattabl
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 9; i++)
             {
                 if (i > 0)
@@ -1679,7 +2886,52 @@ public struct InlineArray9Ex<T> : IEquatable<InlineArray9Ex<T>>, ISpanFormattabl
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray9<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray9<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 9)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -1688,7 +2940,8 @@ public struct InlineArray9Ex<T> : IEquatable<InlineArray9Ex<T>>, ISpanFormattabl
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray9Builder), "Create")]
+public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -1701,7 +2954,7 @@ public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormat
     private T t7;
     private T t8;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -1710,7 +2963,7 @@ public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -1719,7 +2972,7 @@ public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormat
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -1746,13 +2999,16 @@ public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormat
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 9; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -1761,6 +3017,7 @@ public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormat
         var hash = new HashCode();
         for (var i = 0; i < 9; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -1768,11 +3025,13 @@ public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormat
     {
         if (obj is not InlineArray9Ex<T> other)
             return false;
+
         for (var i = 0; i < 9; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1783,6 +3042,7 @@ public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormat
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1791,6 +3051,7 @@ public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormat
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 9; i++)
         {
             if (i > 0)
@@ -1798,17 +3059,25 @@ public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormat
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 9; i++)
             {
                 if (i > 0)
@@ -1820,12 +3089,114 @@ public struct SafeInlineArray9<T> : IEquatable<SafeInlineArray9<T>>, ISpanFormat
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray9<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray9<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 9)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray9ExBuilder
+{
+    public static InlineArray9Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 9)
+            ThrowArgumentException();
+
+        var array = new InlineArray9Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+        array[6] = span[6];
+        array[7] = span[7];
+        array[8] = span[8];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 9.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray9Builder
+{
+    public static SafeInlineArray9<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 9)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray9<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+            [6] = span[6],
+            [7] = span[7],
+            [8] = span[8],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 9.", nameof(span));
+        }
     }
 }
 
 [InlineArray(10)]
-public struct InlineArray10Ex<T> : IEquatable<InlineArray10Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray10ExBuilder), "Create")]
+public struct InlineArray10Ex<T> : IEquatable<InlineArray10Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -1841,13 +3212,16 @@ public struct InlineArray10Ex<T> : IEquatable<InlineArray10Ex<T>>, ISpanFormatta
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 10; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -1856,6 +3230,7 @@ public struct InlineArray10Ex<T> : IEquatable<InlineArray10Ex<T>>, ISpanFormatta
         var hash = new HashCode();
         for (var i = 0; i < 10; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -1863,11 +3238,13 @@ public struct InlineArray10Ex<T> : IEquatable<InlineArray10Ex<T>>, ISpanFormatta
     {
         if (obj is not InlineArray10Ex<T> other)
             return false;
+
         for (var i = 0; i < 10; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1878,6 +3255,7 @@ public struct InlineArray10Ex<T> : IEquatable<InlineArray10Ex<T>>, ISpanFormatta
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -1886,6 +3264,7 @@ public struct InlineArray10Ex<T> : IEquatable<InlineArray10Ex<T>>, ISpanFormatta
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 10; i++)
         {
             if (i > 0)
@@ -1893,17 +3272,25 @@ public struct InlineArray10Ex<T> : IEquatable<InlineArray10Ex<T>>, ISpanFormatta
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 10; i++)
             {
                 if (i > 0)
@@ -1915,7 +3302,52 @@ public struct InlineArray10Ex<T> : IEquatable<InlineArray10Ex<T>>, ISpanFormatta
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray10<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray10<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 10)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -1924,7 +3356,8 @@ public struct InlineArray10Ex<T> : IEquatable<InlineArray10Ex<T>>, ISpanFormatta
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray10Builder), "Create")]
+public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -1938,7 +3371,7 @@ public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanForm
     private T t8;
     private T t9;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -1947,7 +3380,7 @@ public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -1956,7 +3389,7 @@ public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -1983,13 +3416,16 @@ public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanForm
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 10; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -1998,6 +3434,7 @@ public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanForm
         var hash = new HashCode();
         for (var i = 0; i < 10; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -2005,11 +3442,13 @@ public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanForm
     {
         if (obj is not InlineArray10Ex<T> other)
             return false;
+
         for (var i = 0; i < 10; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2020,6 +3459,7 @@ public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanForm
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2028,6 +3468,7 @@ public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanForm
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 10; i++)
         {
             if (i > 0)
@@ -2035,17 +3476,25 @@ public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanForm
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 10; i++)
             {
                 if (i > 0)
@@ -2057,12 +3506,116 @@ public struct SafeInlineArray10<T> : IEquatable<SafeInlineArray10<T>>, ISpanForm
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray10<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray10<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 10)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray10ExBuilder
+{
+    public static InlineArray10Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 10)
+            ThrowArgumentException();
+
+        var array = new InlineArray10Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+        array[6] = span[6];
+        array[7] = span[7];
+        array[8] = span[8];
+        array[9] = span[9];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 10.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray10Builder
+{
+    public static SafeInlineArray10<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 10)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray10<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+            [6] = span[6],
+            [7] = span[7],
+            [8] = span[8],
+            [9] = span[9],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 10.", nameof(span));
+        }
     }
 }
 
 [InlineArray(11)]
-public struct InlineArray11Ex<T> : IEquatable<InlineArray11Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray11ExBuilder), "Create")]
+public struct InlineArray11Ex<T> : IEquatable<InlineArray11Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -2078,13 +3631,16 @@ public struct InlineArray11Ex<T> : IEquatable<InlineArray11Ex<T>>, ISpanFormatta
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 11; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -2093,6 +3649,7 @@ public struct InlineArray11Ex<T> : IEquatable<InlineArray11Ex<T>>, ISpanFormatta
         var hash = new HashCode();
         for (var i = 0; i < 11; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -2100,11 +3657,13 @@ public struct InlineArray11Ex<T> : IEquatable<InlineArray11Ex<T>>, ISpanFormatta
     {
         if (obj is not InlineArray11Ex<T> other)
             return false;
+
         for (var i = 0; i < 11; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2115,6 +3674,7 @@ public struct InlineArray11Ex<T> : IEquatable<InlineArray11Ex<T>>, ISpanFormatta
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2123,6 +3683,7 @@ public struct InlineArray11Ex<T> : IEquatable<InlineArray11Ex<T>>, ISpanFormatta
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 11; i++)
         {
             if (i > 0)
@@ -2130,17 +3691,25 @@ public struct InlineArray11Ex<T> : IEquatable<InlineArray11Ex<T>>, ISpanFormatta
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 11; i++)
             {
                 if (i > 0)
@@ -2152,7 +3721,52 @@ public struct InlineArray11Ex<T> : IEquatable<InlineArray11Ex<T>>, ISpanFormatta
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray11<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray11<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 11)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -2161,7 +3775,8 @@ public struct InlineArray11Ex<T> : IEquatable<InlineArray11Ex<T>>, ISpanFormatta
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray11Builder), "Create")]
+public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -2176,7 +3791,7 @@ public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanForm
     private T t9;
     private T t10;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -2185,7 +3800,7 @@ public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -2194,7 +3809,7 @@ public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -2221,13 +3836,16 @@ public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanForm
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 11; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -2236,6 +3854,7 @@ public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanForm
         var hash = new HashCode();
         for (var i = 0; i < 11; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -2243,11 +3862,13 @@ public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanForm
     {
         if (obj is not InlineArray11Ex<T> other)
             return false;
+
         for (var i = 0; i < 11; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2258,6 +3879,7 @@ public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanForm
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2266,6 +3888,7 @@ public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanForm
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 11; i++)
         {
             if (i > 0)
@@ -2273,17 +3896,25 @@ public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanForm
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 11; i++)
             {
                 if (i > 0)
@@ -2295,12 +3926,118 @@ public struct SafeInlineArray11<T> : IEquatable<SafeInlineArray11<T>>, ISpanForm
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray11<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray11<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 11)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray11ExBuilder
+{
+    public static InlineArray11Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 11)
+            ThrowArgumentException();
+
+        var array = new InlineArray11Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+        array[6] = span[6];
+        array[7] = span[7];
+        array[8] = span[8];
+        array[9] = span[9];
+        array[10] = span[10];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 11.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray11Builder
+{
+    public static SafeInlineArray11<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 11)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray11<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+            [6] = span[6],
+            [7] = span[7],
+            [8] = span[8],
+            [9] = span[9],
+            [10] = span[10],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 11.", nameof(span));
+        }
     }
 }
 
 [InlineArray(12)]
-public struct InlineArray12Ex<T> : IEquatable<InlineArray12Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray12ExBuilder), "Create")]
+public struct InlineArray12Ex<T> : IEquatable<InlineArray12Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -2316,13 +4053,16 @@ public struct InlineArray12Ex<T> : IEquatable<InlineArray12Ex<T>>, ISpanFormatta
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 12; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -2331,6 +4071,7 @@ public struct InlineArray12Ex<T> : IEquatable<InlineArray12Ex<T>>, ISpanFormatta
         var hash = new HashCode();
         for (var i = 0; i < 12; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -2338,11 +4079,13 @@ public struct InlineArray12Ex<T> : IEquatable<InlineArray12Ex<T>>, ISpanFormatta
     {
         if (obj is not InlineArray12Ex<T> other)
             return false;
+
         for (var i = 0; i < 12; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2353,6 +4096,7 @@ public struct InlineArray12Ex<T> : IEquatable<InlineArray12Ex<T>>, ISpanFormatta
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2361,6 +4105,7 @@ public struct InlineArray12Ex<T> : IEquatable<InlineArray12Ex<T>>, ISpanFormatta
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 12; i++)
         {
             if (i > 0)
@@ -2368,17 +4113,25 @@ public struct InlineArray12Ex<T> : IEquatable<InlineArray12Ex<T>>, ISpanFormatta
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 12; i++)
             {
                 if (i > 0)
@@ -2390,7 +4143,52 @@ public struct InlineArray12Ex<T> : IEquatable<InlineArray12Ex<T>>, ISpanFormatta
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray12<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray12<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 12)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -2399,7 +4197,8 @@ public struct InlineArray12Ex<T> : IEquatable<InlineArray12Ex<T>>, ISpanFormatta
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray12Builder), "Create")]
+public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -2415,7 +4214,7 @@ public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanForm
     private T t10;
     private T t11;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -2424,7 +4223,7 @@ public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -2433,7 +4232,7 @@ public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -2460,13 +4259,16 @@ public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanForm
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 12; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -2475,6 +4277,7 @@ public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanForm
         var hash = new HashCode();
         for (var i = 0; i < 12; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -2482,11 +4285,13 @@ public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanForm
     {
         if (obj is not InlineArray12Ex<T> other)
             return false;
+
         for (var i = 0; i < 12; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2497,6 +4302,7 @@ public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanForm
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2505,6 +4311,7 @@ public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanForm
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 12; i++)
         {
             if (i > 0)
@@ -2512,17 +4319,25 @@ public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanForm
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 12; i++)
             {
                 if (i > 0)
@@ -2534,12 +4349,120 @@ public struct SafeInlineArray12<T> : IEquatable<SafeInlineArray12<T>>, ISpanForm
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray12<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray12<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 12)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray12ExBuilder
+{
+    public static InlineArray12Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 12)
+            ThrowArgumentException();
+
+        var array = new InlineArray12Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+        array[6] = span[6];
+        array[7] = span[7];
+        array[8] = span[8];
+        array[9] = span[9];
+        array[10] = span[10];
+        array[11] = span[11];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 12.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray12Builder
+{
+    public static SafeInlineArray12<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 12)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray12<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+            [6] = span[6],
+            [7] = span[7],
+            [8] = span[8],
+            [9] = span[9],
+            [10] = span[10],
+            [11] = span[11],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 12.", nameof(span));
+        }
     }
 }
 
 [InlineArray(13)]
-public struct InlineArray13Ex<T> : IEquatable<InlineArray13Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray13ExBuilder), "Create")]
+public struct InlineArray13Ex<T> : IEquatable<InlineArray13Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -2555,13 +4478,16 @@ public struct InlineArray13Ex<T> : IEquatable<InlineArray13Ex<T>>, ISpanFormatta
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 13; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -2570,6 +4496,7 @@ public struct InlineArray13Ex<T> : IEquatable<InlineArray13Ex<T>>, ISpanFormatta
         var hash = new HashCode();
         for (var i = 0; i < 13; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -2577,11 +4504,13 @@ public struct InlineArray13Ex<T> : IEquatable<InlineArray13Ex<T>>, ISpanFormatta
     {
         if (obj is not InlineArray13Ex<T> other)
             return false;
+
         for (var i = 0; i < 13; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2592,6 +4521,7 @@ public struct InlineArray13Ex<T> : IEquatable<InlineArray13Ex<T>>, ISpanFormatta
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2600,6 +4530,7 @@ public struct InlineArray13Ex<T> : IEquatable<InlineArray13Ex<T>>, ISpanFormatta
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 13; i++)
         {
             if (i > 0)
@@ -2607,17 +4538,25 @@ public struct InlineArray13Ex<T> : IEquatable<InlineArray13Ex<T>>, ISpanFormatta
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 13; i++)
             {
                 if (i > 0)
@@ -2629,7 +4568,52 @@ public struct InlineArray13Ex<T> : IEquatable<InlineArray13Ex<T>>, ISpanFormatta
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray13<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray13<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 13)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -2638,7 +4622,8 @@ public struct InlineArray13Ex<T> : IEquatable<InlineArray13Ex<T>>, ISpanFormatta
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray13Builder), "Create")]
+public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -2655,7 +4640,7 @@ public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanForm
     private T t11;
     private T t12;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -2664,7 +4649,7 @@ public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -2673,7 +4658,7 @@ public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -2700,13 +4685,16 @@ public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanForm
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 13; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -2715,6 +4703,7 @@ public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanForm
         var hash = new HashCode();
         for (var i = 0; i < 13; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -2722,11 +4711,13 @@ public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanForm
     {
         if (obj is not InlineArray13Ex<T> other)
             return false;
+
         for (var i = 0; i < 13; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2737,6 +4728,7 @@ public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanForm
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2745,6 +4737,7 @@ public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanForm
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 13; i++)
         {
             if (i > 0)
@@ -2752,17 +4745,25 @@ public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanForm
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 13; i++)
             {
                 if (i > 0)
@@ -2774,12 +4775,122 @@ public struct SafeInlineArray13<T> : IEquatable<SafeInlineArray13<T>>, ISpanForm
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray13<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray13<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 13)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray13ExBuilder
+{
+    public static InlineArray13Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 13)
+            ThrowArgumentException();
+
+        var array = new InlineArray13Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+        array[6] = span[6];
+        array[7] = span[7];
+        array[8] = span[8];
+        array[9] = span[9];
+        array[10] = span[10];
+        array[11] = span[11];
+        array[12] = span[12];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 13.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray13Builder
+{
+    public static SafeInlineArray13<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 13)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray13<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+            [6] = span[6],
+            [7] = span[7],
+            [8] = span[8],
+            [9] = span[9],
+            [10] = span[10],
+            [11] = span[11],
+            [12] = span[12],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 13.", nameof(span));
+        }
     }
 }
 
 [InlineArray(14)]
-public struct InlineArray14Ex<T> : IEquatable<InlineArray14Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray14ExBuilder), "Create")]
+public struct InlineArray14Ex<T> : IEquatable<InlineArray14Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -2795,13 +4906,16 @@ public struct InlineArray14Ex<T> : IEquatable<InlineArray14Ex<T>>, ISpanFormatta
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 14; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -2810,6 +4924,7 @@ public struct InlineArray14Ex<T> : IEquatable<InlineArray14Ex<T>>, ISpanFormatta
         var hash = new HashCode();
         for (var i = 0; i < 14; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -2817,11 +4932,13 @@ public struct InlineArray14Ex<T> : IEquatable<InlineArray14Ex<T>>, ISpanFormatta
     {
         if (obj is not InlineArray14Ex<T> other)
             return false;
+
         for (var i = 0; i < 14; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2832,6 +4949,7 @@ public struct InlineArray14Ex<T> : IEquatable<InlineArray14Ex<T>>, ISpanFormatta
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2840,6 +4958,7 @@ public struct InlineArray14Ex<T> : IEquatable<InlineArray14Ex<T>>, ISpanFormatta
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 14; i++)
         {
             if (i > 0)
@@ -2847,17 +4966,25 @@ public struct InlineArray14Ex<T> : IEquatable<InlineArray14Ex<T>>, ISpanFormatta
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 14; i++)
             {
                 if (i > 0)
@@ -2869,7 +4996,52 @@ public struct InlineArray14Ex<T> : IEquatable<InlineArray14Ex<T>>, ISpanFormatta
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray14<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray14<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 14)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -2878,7 +5050,8 @@ public struct InlineArray14Ex<T> : IEquatable<InlineArray14Ex<T>>, ISpanFormatta
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray14Builder), "Create")]
+public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -2896,7 +5069,7 @@ public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanForm
     private T t12;
     private T t13;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -2905,7 +5078,7 @@ public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -2914,7 +5087,7 @@ public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -2941,13 +5114,16 @@ public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanForm
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 14; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -2956,6 +5132,7 @@ public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanForm
         var hash = new HashCode();
         for (var i = 0; i < 14; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -2963,11 +5140,13 @@ public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanForm
     {
         if (obj is not InlineArray14Ex<T> other)
             return false;
+
         for (var i = 0; i < 14; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2978,6 +5157,7 @@ public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanForm
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -2986,6 +5166,7 @@ public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanForm
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 14; i++)
         {
             if (i > 0)
@@ -2993,17 +5174,25 @@ public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanForm
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 14; i++)
             {
                 if (i > 0)
@@ -3015,12 +5204,124 @@ public struct SafeInlineArray14<T> : IEquatable<SafeInlineArray14<T>>, ISpanForm
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray14<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray14<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 14)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray14ExBuilder
+{
+    public static InlineArray14Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 14)
+            ThrowArgumentException();
+
+        var array = new InlineArray14Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+        array[6] = span[6];
+        array[7] = span[7];
+        array[8] = span[8];
+        array[9] = span[9];
+        array[10] = span[10];
+        array[11] = span[11];
+        array[12] = span[12];
+        array[13] = span[13];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 14.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray14Builder
+{
+    public static SafeInlineArray14<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 14)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray14<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+            [6] = span[6],
+            [7] = span[7],
+            [8] = span[8],
+            [9] = span[9],
+            [10] = span[10],
+            [11] = span[11],
+            [12] = span[12],
+            [13] = span[13],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 14.", nameof(span));
+        }
     }
 }
 
 [InlineArray(15)]
-public struct InlineArray15Ex<T> : IEquatable<InlineArray15Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray15ExBuilder), "Create")]
+public struct InlineArray15Ex<T> : IEquatable<InlineArray15Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -3036,13 +5337,16 @@ public struct InlineArray15Ex<T> : IEquatable<InlineArray15Ex<T>>, ISpanFormatta
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 15; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -3051,6 +5355,7 @@ public struct InlineArray15Ex<T> : IEquatable<InlineArray15Ex<T>>, ISpanFormatta
         var hash = new HashCode();
         for (var i = 0; i < 15; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -3058,11 +5363,13 @@ public struct InlineArray15Ex<T> : IEquatable<InlineArray15Ex<T>>, ISpanFormatta
     {
         if (obj is not InlineArray15Ex<T> other)
             return false;
+
         for (var i = 0; i < 15; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -3073,6 +5380,7 @@ public struct InlineArray15Ex<T> : IEquatable<InlineArray15Ex<T>>, ISpanFormatta
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -3081,6 +5389,7 @@ public struct InlineArray15Ex<T> : IEquatable<InlineArray15Ex<T>>, ISpanFormatta
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 15; i++)
         {
             if (i > 0)
@@ -3088,17 +5397,25 @@ public struct InlineArray15Ex<T> : IEquatable<InlineArray15Ex<T>>, ISpanFormatta
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 15; i++)
             {
                 if (i > 0)
@@ -3110,7 +5427,52 @@ public struct InlineArray15Ex<T> : IEquatable<InlineArray15Ex<T>>, ISpanFormatta
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray15<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray15<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 15)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -3119,7 +5481,8 @@ public struct InlineArray15Ex<T> : IEquatable<InlineArray15Ex<T>>, ISpanFormatta
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray15Builder), "Create")]
+public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -3138,7 +5501,7 @@ public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanForm
     private T t13;
     private T t14;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -3147,7 +5510,7 @@ public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -3156,7 +5519,7 @@ public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -3183,13 +5546,16 @@ public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanForm
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 15; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -3198,6 +5564,7 @@ public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanForm
         var hash = new HashCode();
         for (var i = 0; i < 15; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -3205,11 +5572,13 @@ public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanForm
     {
         if (obj is not InlineArray15Ex<T> other)
             return false;
+
         for (var i = 0; i < 15; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -3220,6 +5589,7 @@ public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanForm
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -3228,6 +5598,7 @@ public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanForm
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 15; i++)
         {
             if (i > 0)
@@ -3235,17 +5606,25 @@ public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanForm
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 15; i++)
             {
                 if (i > 0)
@@ -3257,12 +5636,126 @@ public struct SafeInlineArray15<T> : IEquatable<SafeInlineArray15<T>>, ISpanForm
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray15<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray15<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 15)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
+}
+
+public static class InlineArray15ExBuilder
+{
+    public static InlineArray15Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 15)
+            ThrowArgumentException();
+
+        var array = new InlineArray15Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+        array[6] = span[6];
+        array[7] = span[7];
+        array[8] = span[8];
+        array[9] = span[9];
+        array[10] = span[10];
+        array[11] = span[11];
+        array[12] = span[12];
+        array[13] = span[13];
+        array[14] = span[14];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 15.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray15Builder
+{
+    public static SafeInlineArray15<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 15)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray15<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+            [6] = span[6],
+            [7] = span[7],
+            [8] = span[8],
+            [9] = span[9],
+            [10] = span[10],
+            [11] = span[11],
+            [12] = span[12],
+            [13] = span[13],
+            [14] = span[14],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 15.", nameof(span));
+        }
     }
 }
 
 [InlineArray(16)]
-public struct InlineArray16Ex<T> : IEquatable<InlineArray16Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray16ExBuilder), "Create")]
+public struct InlineArray16Ex<T> : IEquatable<InlineArray16Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -3278,13 +5771,16 @@ public struct InlineArray16Ex<T> : IEquatable<InlineArray16Ex<T>>, ISpanFormatta
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 16; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -3293,6 +5789,7 @@ public struct InlineArray16Ex<T> : IEquatable<InlineArray16Ex<T>>, ISpanFormatta
         var hash = new HashCode();
         for (var i = 0; i < 16; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -3300,11 +5797,13 @@ public struct InlineArray16Ex<T> : IEquatable<InlineArray16Ex<T>>, ISpanFormatta
     {
         if (obj is not InlineArray16Ex<T> other)
             return false;
+
         for (var i = 0; i < 16; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -3315,6 +5814,7 @@ public struct InlineArray16Ex<T> : IEquatable<InlineArray16Ex<T>>, ISpanFormatta
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -3323,6 +5823,7 @@ public struct InlineArray16Ex<T> : IEquatable<InlineArray16Ex<T>>, ISpanFormatta
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 16; i++)
         {
             if (i > 0)
@@ -3330,17 +5831,25 @@ public struct InlineArray16Ex<T> : IEquatable<InlineArray16Ex<T>>, ISpanFormatta
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 16; i++)
             {
                 if (i > 0)
@@ -3352,7 +5861,52 @@ public struct InlineArray16Ex<T> : IEquatable<InlineArray16Ex<T>>, ISpanFormatta
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray16<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray16<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 16)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
@@ -3361,7 +5915,8 @@ public struct InlineArray16Ex<T> : IEquatable<InlineArray16Ex<T>>, ISpanFormatta
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray16Builder), "Create")]
+public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t0;
@@ -3381,7 +5936,7 @@ public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanForm
     private T t14;
     private T t15;
 #nullable enable
-    
+
     public unsafe T this[int index]
     {
         get
@@ -3390,7 +5945,7 @@ public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             return Unsafe.Read<T>(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index));
         }
         set
@@ -3399,7 +5954,7 @@ public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanForm
             {
                 ThrowNewIndexOutOfRangeException();
             }
-            
+
             Unsafe.Write(Unsafe.Add<T>(Unsafe.AsPointer(ref t0), index), value);
         }
     }
@@ -3426,13 +5981,16 @@ public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanForm
     {
         var sb = new StringBuilder();
         sb.Append('[');
+
         for (var i = 0; i < 16; i++)
         {
             if (i > 0)
                 sb.Append(", ");
             sb.Append(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
@@ -3441,6 +5999,7 @@ public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanForm
         var hash = new HashCode();
         for (var i = 0; i < 16; i++)
             hash.Add(this[i]);
+
         return hash.ToHashCode();
     }
 
@@ -3448,11 +6007,13 @@ public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanForm
     {
         if (obj is not InlineArray16Ex<T> other)
             return false;
+
         for (var i = 0; i < 16; i++)
         {
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -3463,6 +6024,7 @@ public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanForm
             if (!EqualityComparer<T>.Default.Equals(this[i], other[i]))
                 return false;
         }
+
         return true;
     }
 
@@ -3471,6 +6033,7 @@ public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanForm
         var sb = new ValueStringBuilder();
         var handler = new ValueStringBuilder.ValueAppendInterpolatedStringHandler(-1, -1, sb, formatProvider);
         sb.Append('[');
+
         for (var i = 0; i < 16; i++)
         {
             if (i > 0)
@@ -3478,17 +6041,25 @@ public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanForm
 
             handler.AppendFormatted(this[i]);
         }
+
         sb.Append(']');
+
         return sb.ToString();
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
-        IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         var handler = new MemoryExtensions.TryWriteInterpolatedStringHandler(6, 4, destination, provider, out var shouldAppend);
+
         if (shouldAppend)
         {
             var formatString = new string(format);
+
             for (var i = 0; i < 16; i++)
             {
                 if (i > 0)
@@ -3500,7 +6071,121 @@ public struct SafeInlineArray16<T> : IEquatable<SafeInlineArray16<T>>, ISpanForm
         }
 
         charsWritten = 0;
+
         return false;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray16<T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray16<T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= 16)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
     }
 }
 
+public static class InlineArray16ExBuilder
+{
+    public static InlineArray16Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 16)
+            ThrowArgumentException();
+
+        var array = new InlineArray16Ex<T>();
+        array[0] = span[0];
+        array[1] = span[1];
+        array[2] = span[2];
+        array[3] = span[3];
+        array[4] = span[4];
+        array[5] = span[5];
+        array[6] = span[6];
+        array[7] = span[7];
+        array[8] = span[8];
+        array[9] = span[9];
+        array[10] = span[10];
+        array[11] = span[11];
+        array[12] = span[12];
+        array[13] = span[13];
+        array[14] = span[14];
+        array[15] = span[15];
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 16.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray16Builder
+{
+    public static SafeInlineArray16<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != 16)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray16<T>
+        {
+            [0] = span[0],
+            [1] = span[1],
+            [2] = span[2],
+            [3] = span[3],
+            [4] = span[4],
+            [5] = span[5],
+            [6] = span[6],
+            [7] = span[7],
+            [8] = span[8],
+            [9] = span[9],
+            [10] = span[10],
+            [11] = span[11],
+            [12] = span[12],
+            [13] = span[13],
+            [14] = span[14],
+            [15] = span[15],
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length 16.", nameof(span));
+        }
+    }
+}

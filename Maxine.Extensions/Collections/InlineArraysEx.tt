@@ -4,6 +4,7 @@
 #nullable enable
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Collections;
 
 namespace Maxine.Extensions.Collections;
 
@@ -13,7 +14,8 @@ namespace Maxine.Extensions.Collections;
     {
 #>
 [InlineArray(<#= i #>)]
-public struct InlineArray<#= i #>Ex<T> : IEquatable<InlineArray<#= i #>Ex<T>>, ISpanFormattable
+[CollectionBuilder(typeof(InlineArray<#= i #>ExBuilder), "Create")]
+public struct InlineArray<#= i #>Ex<T> : IEquatable<InlineArray<#= i #>Ex<T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
     private T t;
@@ -118,6 +120,50 @@ public struct InlineArray<#= i #>Ex<T> : IEquatable<InlineArray<#= i #>Ex<T>>, I
         charsWritten = 0;
         return false;
     }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray<#= i #><T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray<#= i #><T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= <#= i #>)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
 }
 
 /// <summary>
@@ -125,7 +171,8 @@ public struct InlineArray<#= i #>Ex<T> : IEquatable<InlineArray<#= i #>Ex<T>>, I
 /// Security (CAS). This type is a safe wrapper around InlineArray that uses unsafe code to access the fields directly,
 /// but does not require emitting unsafe IL at access time.
 /// </summary>
-public struct SafeInlineArray<#= i #><T> : IEquatable<SafeInlineArray<#= i #><T>>, ISpanFormattable
+[CollectionBuilder(typeof(SafeInlineArray<#= i #>Builder), "Create")]
+public struct SafeInlineArray<#= i #><T> : IEquatable<SafeInlineArray<#= i #><T>>, ISpanFormattable, IEnumerable<T>
 {
 #nullable disable
 <#
@@ -271,8 +318,105 @@ public struct SafeInlineArray<#= i #><T> : IEquatable<SafeInlineArray<#= i #><T>
         charsWritten = 0;
         return false;
     }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(this);
+    }
+
+    public struct Enumerator(SafeInlineArray<#= i #><T> arr) : IEnumerator<T>
+    {
+        private readonly SafeInlineArray<#= i #><T> _arr = arr;
+        private int _index = -1;
+
+        public void Dispose()
+        {
+        }
+
+        public bool MoveNext()
+        {
+            _index++;
+
+            if (_index >= <#= i #>)
+                return false;
+
+            return true;
+        }
+
+        public void Reset()
+        {
+            _index = -1;
+        }
+
+        public T Current => _arr[_index];
+
+        object? IEnumerator.Current => _arr[_index];
+    }
 }
 
+public static class InlineArray<#= i #>ExBuilder
+{
+    public static InlineArray<#= i #>Ex<T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != <#= i #>)
+            ThrowArgumentException();
+
+        var array = new InlineArray<#= i #>Ex<T>();
+<#
+        for (var j = 0; j < i; j++)
+        {
+#>
+        array[<#= j #>] = span[<#= j #>];
+<#
+        }
+#>
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length <#= i #>.", nameof(span));
+        }
+    }
+}
+
+public static class SafeInlineArray<#= i #>Builder
+{
+    public static SafeInlineArray<#= i #><T> Create<T>(ReadOnlySpan<T> span)
+    {
+        if (span.Length != <#= i #>)
+            ThrowArgumentException();
+
+        var array = new SafeInlineArray<#= i #><T>
+        {
+<#
+        for (var j = 0; j < i; j++)
+        {
+#>
+            [<#= j #>] = span[<#= j #>],
+<#
+        }
+#>
+        };
+
+        return array;
+
+        static void ThrowArgumentException()
+        {
+            throw new ArgumentException("Span must have length <#= i #>.", nameof(span));
+        }
+    }
+}
 <#
     }
 #>
