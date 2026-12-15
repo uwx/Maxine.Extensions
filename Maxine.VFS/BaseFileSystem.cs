@@ -45,7 +45,7 @@ public abstract class ReadOnlyFileSystem : IDisposable, IAsyncDisposable
 
     public virtual async Task<byte[]> ReadAllBytesAsync(string path, CancellationToken cancellationToken = default)
     {
-        await using var stream = OpenRead(path);
+        await using var stream = await OpenReadAsync(path).ConfigureAwait(false);
 
         if (stream.CanSeek)
         {
@@ -88,7 +88,8 @@ public abstract class ReadOnlyFileSystem : IDisposable, IAsyncDisposable
     {
         encoding ??= Encoding.UTF8;
 
-        using var sr = new StreamReader(OpenRead(path), encoding);
+        await using var stream = await OpenReadAsync(path).ConfigureAwait(false);
+        using var sr = new StreamReader(stream, encoding);
         while (await sr.ReadLineAsync(cancellationToken) is { } line)
         {
             yield return line;
