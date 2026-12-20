@@ -101,7 +101,7 @@ public static class RayLogUtils
         return new string(chars);
     }
 
-    private static string FormatDays(int days, int hours, int mins, int secs)
+    internal static string FormatDays(int days, int hours, int mins, int secs)
     {
         var dayString = days.ToString();
         var dayLen = dayString.Length;
@@ -119,7 +119,7 @@ public static class RayLogUtils
 
         chars[0] = '+';
             
-        dayString.AsSpan().CopyTo(chars[1..dayLen]);
+        dayString.AsSpan().CopyTo(chars[1..(1 + dayLen)]);
         chars[1 + dayLen] = ':';
         Pad0(hours, in chars, 2 + dayLen);
         chars[4 + dayLen] = ':';

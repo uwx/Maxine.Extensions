@@ -47,6 +47,18 @@ public class LoggerTests
         // same string as above, no ":" symbol
         Assert.AreEqual(expct, v);
     }
+
+    [TestMethod]
+    public void TestFormatDays_SingleDigit()
+    {
+        Assert.AreEqual("+1:02:03:04", RayLogUtils.FormatDays(1, 2, 3, 4));
+    }
+
+    [TestMethod]
+    public void TestFormatDays_MultiDigit()
+    {
+        Assert.AreEqual("+12:23:59:59", RayLogUtils.FormatDays(12, 23, 59, 59));
+    }
 }
 
 public record DummyObject(string Value);
